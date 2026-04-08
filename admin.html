@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Attendance Dashboard | Admin</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .date-time {
+            float: right;
+            text-align: right;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        /* Stats Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: transform 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card h3 {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .stat-number {
+            font-size: 36px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #999;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        /* Charts Section */
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .chart-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .chart-card h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        canvas {
+            max-height: 300px;
+        }
+
+        /* Table Section */
+        .table-section {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .table-header h3 {
+            color: #333;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .btn-refresh {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-refresh:hover {
+            background: #5a67d8;
+        }
+
+        .btn-export {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-export:hover {
+            background: #38a169;
+        }
+
+        .btn-generate {
+            background: #ed8936;
+            color: white;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background: #f7fafc;
+            color: #4a5568;
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background: #f7fafc;
+        }
+
+        .status-attended {
+            color: #48bb78;
+            font-weight: bold;
+        }
+
+        .status-partial {
+            color: #ed8936;
+            font-weight: bold;
+        }
+
+        .status-checked_in {
+            color: #4299e1;
+            font-weight: bold;
+        }
+
+        .status-left_early {
+            color: #f56565;
+            font-weight: bold;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .badge-full {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .badge-partial {
+            background: #feebc8;
+            color: #7b341e;
+        }
+
+        @media (max-width: 768px) {
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+            .table-header {
+                flex-direction: column;
+            }
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="date-time">
+                <div id="currentDate"></div>
+                <div id="currentTime"></div>
+            </div>
+            <h1>📚 Smart Attendance Dashboard</h1>
+            <p>Real-time attendance monitoring with check-in/check-out validation</p>
+        </div>
+
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <h3>Total Students</h3>
+                <div class="stat-number" id="totalStudents">-</div>
+                <div class="stat-label">Registered Students</div>
+            </div>
+            <div class="stat-card">
+                <h3>Checked In Today</h3>
+                <div class="stat-number" id="checkedInToday">-</div>
+                <div class="stat-label">Students who checked in</div>
+            </div>
+            <div class="stat-card">
+                <h3>Full Attendance</h3>
+                <div class="stat-number" id="fullAttendance">-</div>
+                <div class="stat-label">Completed full lecture</div>
+            </div>
+            <div class="stat-card">
+                <h3>Still Inside</h3>
+                <div class="stat-number" id="stillInside">-</div>
+                <div class="stat-label">Currently in halls</div>
+            </div>
+        </div>
+
+        <div class="charts-section">
+            <div class="chart-card">
+                <h3>📊 Attendance Status Distribution</h3>
+                <canvas id="statusChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>📈 Attendance Quality</h3>
+                <canvas id="qualityChart"></canvas>
+            </div>
+        </div>
+
+        <div class="table-section">
+            <div class="table-header">
+                <h3>📋 Today's Attendance Records</h3>
+                <div class="controls">
+                    <button class="btn-generate" onclick="generateLectures()">📅 Generate Today's Lectures</button>
+                    <button class="btn-refresh" onclick="loadAllData()">🔄 Refresh</button>
+                    <button class="btn-export" onclick="exportToExcel()">📎 Export to Excel</button>
+                </div>
+            </div>
+            <div id="attendanceTable">
+                <div class="loading">Loading attendance data...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000';
+        let statusChart = null;
+        let qualityChart = null;
+
+        // Update date and time
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('currentDate').innerHTML = now.toLocaleDateString('en-US', { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+            });
+            document.getElementById('currentTime').innerHTML = now.toLocaleTimeString();
+        }
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+
+        // Load all data
+        async function loadAllData() {
+            await loadAttendance();
+            await loadSummary();
+        }
+
+        // Load attendance records
+        async function loadAttendance() {
+            try {
+                const response = await fetch(`${API_URL}/api/attendance/today`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    document.getElementById('attendanceTable').innerHTML = `<div class="loading">⚠️ ${data.error}</div>`;
+                    return;
+                }
+                
+                if (!data.length) {
+                    document.getElementById('attendanceTable').innerHTML = '<div class="loading">📭 No attendance records for today yet. Students need to scan QR codes.</div>';
+                    updateCharts([], []);
+                    return;
+                }
+                
+                let html = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Student Name</th>
+                                <th>Student ID</th>
+                                <th>Subject</th>
+                                <th>Hall</th>
+                                <th>Status</th>
+                                <th>Quality</th>
+                                <th>Check In</th>
+                                <th>Check Out</th>
+                                <th>Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                
+                const statusCounts = { attended: 0, partial: 0, checked_in: 0, left_early: 0 };
+                const qualityCounts = { Full: 0, Partial: 0, 'Not checked out': 0 };
+                
+                data.forEach(record => {
+                    let statusClass = '';
+                    if (record.status === 'attended') {
+                        statusClass = 'status-attended';
+                        statusCounts.attended++;
+                    } else if (record.status === 'partial') {
+                        statusClass = 'status-partial';
+                        statusCounts.partial++;
+                    } else if (record.status === 'checked_in') {
+                        statusClass = 'status-checked_in';
+                        statusCounts.checked_in++;
+                    } else {
+                        statusClass = 'status-left_early';
+                        statusCounts.left_early++;
+                    }
+                    
+                    let qualityClass = '';
+                    if (record.attendance_quality === 'Full') {
+                        qualityClass = 'badge badge-full';
+                        qualityCounts.Full++;
+                    } else if (record.attendance_quality === 'Partial') {
+                        qualityClass = 'badge badge-partial';
+                        qualityCounts.Partial++;
+                    } else {
+                        qualityCounts['Not checked out']++;
+                    }
+                    
+                    const checkInTime = record.check_in_time ? new Date(record.check_in_time).toLocaleTimeString() : '-';
+                    const checkOutTime = record.check_out_time ? new Date(record.check_out_time).toLocaleTimeString() : 'Still inside';
+                    const duration = record.duration_minutes ? `${record.duration_minutes} min` : '-';
+                    
+                    html += `
+                        <tr>
+                            <td>${record.student_name}</td>
+                            <td>${record.student_id}</td>
+                            <td>${record.subject_name || '-'}</td>
+                            <td>${record.hall_number || '-'}</td>
+                            <td class="${statusClass}">${record.status ? record.status.toUpperCase().replace('_', ' ') : '-'}</td>
+                            <td><span class="${qualityClass}">${record.attendance_quality || '-'}</span></td>
+                            <td>${checkInTime}</td>
+                            <td>${checkOutTime}</td>
+                            <td>${duration}</td>
+                        </tr>
+                    `;
+                });
+                
+                html += '</tbody></table>';
+                document.getElementById('attendanceTable').innerHTML = html;
+                updateCharts(statusCounts, qualityCounts);
+                
+            } catch (error) {
+                console.error('Error loading attendance:', error);
+                document.getElementById('attendanceTable').innerHTML = '<div class="loading">❌ Error connecting to server. Make sure backend is running.</div>';
+            }
+        }
+
+        // Update charts
+        function updateCharts(statusCounts, qualityCounts) {
+            const ctx1 = document.getElementById('statusChart').getContext('2d');
+            const ctx2 = document.getElementById('qualityChart').getContext('2d');
+            
+            if (statusChart) statusChart.destroy();
+            if (qualityChart) qualityChart.destroy();
+            
+            statusChart = new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Attended', 'Partial', 'Still Inside', 'Left Early'],
+                    datasets: [{
+                        data: [statusCounts.attended, statusCounts.partial, statusCounts.checked_in, statusCounts.left_early],
+                        backgroundColor: ['#48bb78', '#ed8936', '#4299e1', '#f56565'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: true }
+            });
+            
+            qualityChart = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(qualityCounts),
+                    datasets: [{
+                        label: 'Number of Students',
+                        data: Object.values(qualityCounts),
+                        backgroundColor: '#667eea',
+                        borderRadius: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: { y: { beginAtZero: true, title: { display: true, text: 'Students' } } }
+                }
+            });
+        }
+
+        // Load summary statistics
+        async function loadSummary() {
+            try {
+                const response = await fetch(`${API_URL}/api/students`);
+                const students = await response.json();
+                document.getElementById('totalStudents').innerHTML = students.length || 0;
+                
+                const summaryResponse = await fetch(`${API_URL}/api/attendance/summary`);
+                const summary = await summaryResponse.json();
+                
+                document.getElementById('checkedInToday').innerHTML = summary.total_checked_in || 0;
+                document.getElementById('fullAttendance').innerHTML = summary.fully_attended || 0;
+                document.getElementById('stillInside').innerHTML = summary.still_inside || 0;
+                
+            } catch (error) {
+                console.error('Error loading summary:', error);
+            }
+        }
+
+        // Generate today's lectures
+        async function generateLectures() {
+            const response = await fetch(`${API_URL}/api/generate-lectures`, { method: 'POST' });
+            const result = await response.json();
+            alert(result.message);
+            loadAllData();
+        }
+
+        // Export to Excel
+        function exportToExcel() {
+            window.location.href = `${API_URL}/api/attendance/today/export`;
+        }
+
+        // Auto-refresh every 30 seconds
+        loadAllData();
+        setInterval(loadAllData, 30000);
+    </script>
+</body>
+</html>
